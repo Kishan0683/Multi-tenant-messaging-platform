@@ -1,0 +1,148 @@
+{
+  "info": {
+    "name": "Multi-tenant messaging API",
+    "description": "Select the Local messaging environment and run the collection. It skips the next page when history has no cursor. If sending requests individually, create a message first and open the next page only while the environment contains a cursor. To try pagination, create two messages in the same conversation and set limit to 1. Re-run the webhook to exercise duplicate delivery.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "Create message",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-tenant-id",
+            "value": "{{tenantId}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"tenantId\": \"{{tenantId}}\",\n  \"conversationId\": \"{{conversationId}}\",\n  \"to\": \"+919876543210\",\n  \"text\": \"Your Order has shipped\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Message created', () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const id = pm.response.json().data.messageId;",
+              "  pm.environment.set('messageId', id);",
+              "  pm.environment.set('eventId', 'evt-' + id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get message",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-tenant-id",
+            "value": "{{tenantId}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/messages/{{messageId}}"
+      }
+    },
+    {
+      "name": "Conversation history",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-tenant-id",
+            "value": "{{tenantId}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/conversations/{{conversationId}}/messages?limit={{limit}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('History returned', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const cursor = pm.response.json().data.nextCursor || '';",
+              "  pm.environment.set('cursor', cursor);",
+              "  if (!cursor) pm.execution.setNextRequest('Provider webhook');",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Next conversation page (requires cursor)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-tenant-id",
+            "value": "{{tenantId}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/conversations/{{conversationId}}/messages?limit={{limit}}&cursor={{cursor}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('History returned', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) pm.environment.set('cursor', pm.response.json().data.nextCursor || '');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Provider webhook",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/webhooks/provider",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"messageId\": \"{{messageId}}\",\n  \"status\": \"DELIVERED\",\n  \"occurredAt\": \"{{occurredAt}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

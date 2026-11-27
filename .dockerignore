@@ -1,0 +1,9 @@
+.git
+.agents
+.aws
+.codex
+node_modules
+.env*
+coverage
+*.log
+*.zip
